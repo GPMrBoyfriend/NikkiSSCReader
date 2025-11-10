@@ -13,10 +13,6 @@ using Google.Apis.Sheets.v4.Data;
 using System.IO;
 using System.Threading.Tasks;
 
-const string ApplicationName = "NikkiAutoSheet";
-const string SpreadsheetId = "";
-const string SheetName = "";
-
 Dictionary<(int R, int G, int B), string> ownerByColor = new Dictionary<(int R, int G, int B), string>
 {
     { (213, 79, 93), "Gilded Past" },
@@ -61,6 +57,25 @@ OrderedDictionary locations = new OrderedDictionary
     { "Choo-Choo station", new Point(1501, 302) }, 
     };
 
+
+// Path to your service account credentials JSON file
+string[] Scopes = { SheetsService.Scope.Spreadsheets };
+const string ApplicationName = "NikkiAutoSheet";
+const string SpreadsheetId = "";
+const string SheetName = "";
+
+GoogleCredential credential;
+using (var stream = new FileStream("credentials.json", FileMode.Open, FileAccess.Read))
+{
+    credential = GoogleCredential.FromStream(stream).CreateScoped(Scopes);
+}
+
+var service = new SheetsService(new BaseClientService.Initializer()
+{
+    HttpClientInitializer = credential,
+    ApplicationName = ApplicationName,
+});
+
 Console.WriteLine("Press ESC to stop.");
 while (!(Console.KeyAvailable && Console.ReadKey(true).Key == ConsoleKey.Escape))
 {
@@ -70,7 +85,7 @@ while (!(Console.KeyAvailable && Console.ReadKey(true).Key == ConsoleKey.Escape)
     Console.WriteLine($"Color at mouse: {GetColorAt(mouse.X, mouse.Y)}");
 
     Console.WriteLine("Updating onwership...");
-    
+
     OrderedDictionary<string, string> locationOwners = new OrderedDictionary<string, string>();
     foreach (DictionaryEntry entry in locations)
     {
@@ -92,7 +107,7 @@ while (!(Console.KeyAvailable && Console.ReadKey(true).Key == ConsoleKey.Escape)
     }
 
     try {
-        AddLocationColorsToGoogleSheet(locationOwners).Wait();
+        AddLocationColorsToGoogleSheet(service, locationOwners).Wait();
     }
     catch (Exception ex) {
         Console.WriteLine($"Error updating Google Sheet: {ex.Message}");
@@ -110,28 +125,15 @@ static System.Drawing.Color GetColorAt(int x, int y)
     return bmp.GetPixel(0, 0);
 }
 
-static async Task AddLocationColorsToGoogleSheet(OrderedDictionary<string, string> locationColors)
+static async Task AddLocationColorsToGoogleSheet(
+    SheetsService service,
+    OrderedDictionary<string, string> locationColors)
 {
     if (locationColors.Count == 0) {
         Console.WriteLine("No location colors to update.");
         return;
     }
-
-    // Path to your service account credentials JSON file
-    string[] Scopes = { SheetsService.Scope.Spreadsheets };
-
-    GoogleCredential credential;
-    using (var stream = new FileStream("credentials.json", FileMode.Open, FileAccess.Read))
-    {
-        credential = GoogleCredential.FromStream(stream).CreateScoped(Scopes);
-    }
-
-    var service = new SheetsService(new BaseClientService.Initializer()
-    {
-        HttpClientInitializer = credential,
-        ApplicationName = ApplicationName,
-    });
-
+        
     var values = new List<IList<object>>();
     foreach (var kvp in locationColors)
     {
